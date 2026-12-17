@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Редактор сайта «Учебники в картинках»</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div>
+      <div class="logo">🛠 Редактор сайта «Учебники в картинках»</div>
+      <div class="sub">Отдельный инструмент: сам сайт он не меняет, пока вы не нажмёте «Сохранить».</div>
+    </div>
+    <div class="top-actions">
+      <span id="save-state" class="save-state">Загружаю данные…</span>
+      <button id="btn-folder" class="btn accent" type="button">📂 Открыть папку сайта…</button>
+      <button id="btn-save-folder" class="btn" type="button" disabled>💾 Сохранить в папку сайта</button>
+      <button id="btn-download" class="btn ghost" type="button" disabled>⬇ Скачать изменённые файлы</button>
+    </div>
+  </div>
+  <div class="hint wrap">
+    <b>Как пользоваться:</b> редактор открывает каталог сайта из соседней папки <code>site</code> (локально) или из корня Pages (онлайн).
+    Правьте названия, подписи, порядок — и сохраняйте. Прямая запись в папку работает в Chrome/Edge через кнопку
+    «Открыть папку сайта» (выберите папку сайта или корень репозитория). В остальных браузерах кнопка «Скачать изменённые файлы»
+    даст готовые файлы для папок <code>data</code> и <code>images</code>.
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="side">
+    <div class="side-head">
+      <h2>Учебники</h2>
+      <button id="btn-add-book" class="btn small" type="button">＋ Добавить</button>
+    </div>
+    <div id="book-list" class="book-list"></div>
+    <p class="muted small">Порядок учебников на главной странице сайта — сверху вниз, как здесь.
+      Стрелками ↑ ↓ в свойствах учебника можно менять порядок.</p>
+  </aside>
+
+  <section class="main" id="main" hidden>
+    <h2>Сведения об учебнике</h2>
+    <form id="book-form" class="form" autocomplete="off">
+      <label>Название <input id="f-title" required></label>
+      <label>Предмет <input id="f-subject"></label>
+      <label>Класс <input id="f-grade" placeholder="напр. 9 класс"></label>
+      <label>Авторы <input id="f-authors"></label>
+      <div class="row">
+        <label>Год <input id="f-year" type="number" min="1990" max="2100"></label>
+        <label>Страниц в PDF <input id="f-pages" type="number" min="1"></label>
+        <label>Статус
+          <select id="f-status">
+            <option value="ready">Готов (показывать галерею)</option>
+            <option value="planned">Заготовка (без галереи)</option>
+          </select>
+        </label>
+      </div>
+      <label>Издательство <input id="f-publisher"></label>
+      <label>Ссылка на исходный PDF <input id="f-source" type="url" placeholder="https://…"></label>
+      <label>Описание на карточке <textarea id="f-desc" rows="3"></textarea></label>
+      <div class="row">
+        <label>ID (папка и файл данных) <input id="f-id" readonly></label>
+        <label>Иллюстраций <input id="f-count" readonly></label>
+        <label>Обложка <input id="f-cover" readonly></label>
+      </div>
+      <div class="form-actions">
+        <button id="btn-up" class="btn ghost small" type="button">↑ Выше в списке</button>
+        <button id="btn-down" class="btn ghost small" type="button">↓ Ниже в списке</button>
+        <button id="btn-del-book" class="btn danger small" type="button">Удалить учебник из каталога</button>
+      </div>
+    </form>
+
+    <div class="gallery-head">
+      <h2>Картинки учебника</h2>
+      <input id="q" type="search" placeholder="Найти по подписи, странице, параграфу…">
+      <label class="add-img btn small">＋ Добавить картинку <input id="add-image" type="file" accept="image/*" hidden></label>
+    </div>
+    <p id="no-data" class="empty" hidden>У этого учебника пока нет файла с картинками.
+      <button id="btn-create-data" class="btn small" type="button">Создать пустую галерею</button></p>
+    <div class="work">
+      <div id="grid" class="grid"></div>
+      <div id="inspector" class="inspector" hidden>
+        <img id="ins-img" alt="">
+        <label>Подпись <textarea id="i-caption" rows="4"></textarea></label>
+        <label class="check"><input id="i-auto" type="checkbox"> Подписи в книге не было (служебная подпись)</label>
+        <div class="row">
+          <label>Страница <input id="i-page"></label>
+          <label>Тип
+            <input id="i-category" list="cat-list">
+            <datalist id="cat-list"></datalist>
+          </label>
+        </div>
+        <label>Раздел <input id="i-section"></label>
+        <label>Параграф <input id="i-paragraph"></label>
+        <label>Файл <input id="i-file" readonly></label>
+        <div class="form-actions">
+          <button id="btn-prev" class="btn ghost small" type="button">← Сюда</button>
+          <button id="btn-next" class="btn ghost small" type="button">Туда →</button>
+          <button id="btn-del-img" class="btn danger small" type="button">Удалить картинку</button>
+        </div>
+        <p class="muted small">Стрелки меняют порядок картинок в галерее. Подпись и остальные поля сохраняются при сохранении всего сайта.</p>
+      </div>
+    </div>
+  </section>
+  <section class="main" id="welcome">
+    <div class="empty big">Выберите учебник слева — здесь появятся его сведения и картинки.<br>
+      Если список слева пуст, нажмите «📂 Открыть папку сайта» и выберите папку сайта или корень репозитория.</div>
+  </section>
+</main>
+
+<footer class="footer">Редактор — отдельная страница по адресу <code>/editor/</code>, не встроенная в главную галерею.
+  Исходные JSON лежат в <code>data/*.json</code>, редактор при сохранении сам пересобирает из них <code>*.js</code> для сайта.</footer>
+
+<script>
+(function () {
+  const isGitHubPages = location.hostname === 'github.io' || location.hostname.endsWith('.github.io');
+  const bases = isGitHubPages ? ['../'] : ['../site/', '../'];
+  function loadCatalog(i) {
+    if (i >= bases.length) {
+      document.getElementById('save-state').textContent = 'Не нашёл data/catalog.js рядом с сайтом';
+      return;
+    }
+    window.SITE_BASE = bases[i];
+    const s = document.createElement('script');
+    s.src = window.SITE_BASE + 'data/catalog.js';
+    s.onload = () => {
+      if (!window.CATALOG) return loadCatalog(i + 1);
+      const editor = document.createElement('script');
+      editor.src = 'editor.js';
+      document.body.appendChild(editor);
+    };
+    s.onerror = () => loadCatalog(i + 1);
+    document.head.appendChild(s);
+  }
+  loadCatalog(0);
+})();
+</script>
+</body>
+</html>

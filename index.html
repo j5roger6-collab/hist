@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Учебники в картинках — каталог</title>
+<meta name="description" content="Иллюстрации из учебников с подписями: по одному учебнику на странице, чтобы всё грузилось быстро.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="logo" href="index.html">📚 Учебники в картинках</a>
+    <span class="topbar-note">картинки и подписи из учебников, разложенные по параграфам</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Выберите учебник</h1>
+    <p>Каждый учебник — отдельная галерея: все его иллюстрации по порядку, с подписями из книги,
+       номером страницы и параграфом. Открывается только выбранный учебник, поэтому каталог можно
+       спокойно дополнять новыми книгами — страница не станет тяжёлой.</p>
+    <p class="muted">Сайт работает прямо с диска: просто откройте этот файл. Сервер не нужен —
+       только не разделяйте файлы и папки сайта.</p>
+  </section>
+
+  <div class="toolbar" role="search">
+    <input id="q" type="search" placeholder="Найти учебник: предмет, класс, название…" aria-label="Поиск учебника">
+  </div>
+
+  <section id="catalog" class="catalog" aria-live="polite"></section>
+  <p id="empty" class="empty" hidden>Ничего не нашлось. Попробуйте изменить запрос.</p>
+
+  <section class="howto">
+    <h2>Как сюда добавить ещё учебник</h2>
+    <ol>
+      <li>Картинки нового учебника кладутся в свою папку <code>images/&lt;id-учебника&gt;/</code>, а подписи — в свой файл <code>data/&lt;id-учебника&gt;.json</code>.</li>
+      <li>В каталог добавляется одна запись: название, предмет, класс, авторы, обложка (список ведётся в <code>data/catalog.json</code>, из него собирается <code>data/catalog.js</code>).</li>
+      <li>Всё. На этой странице появится новая карточка, а галерея будет подгружаться только когда её откроют.</li>
+    </ol>
+    <p class="muted">Подробная инструкция для меня на будущее — в файле <code>README.md</code> рядом с сайтом.</p>
+  </section>
+</main>
+
+<footer class="footer"><div class="wrap muted">
+  Иллюстрации извлечены из PDF учебников и приведены в учебных целях. Подписи — из самих учебников;
+  если подписи в книге не было, это честно отмечено на карточке.
+</div></footer>
+
+<script src="data/catalog.js"></script>
+<script src="assets/catalog.js"></script>
+</body>
+</html>

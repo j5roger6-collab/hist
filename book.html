@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Иллюстрации учебника</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="logo" href="index.html">📚 Учебники в картинках</a>
+    <a class="back" href="index.html">← Все учебники</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="book-head">
+    <img id="cover" class="book-cover" alt="" hidden>
+    <div>
+      <div id="crumbs" class="crumbs"></div>
+      <h1 id="book-title">Загружаю учебник…</h1>
+      <p id="book-meta" class="book-meta"></p>
+      <p id="book-desc" class="muted"></p>
+      <p id="book-links"></p>
+    </div>
+  </section>
+
+  <div class="toolbar sticky">
+    <input id="q" type="search" placeholder="Найти по подписи, имени, месту…  напр. «Шагал», «герб», «Багратион»" aria-label="Поиск по подписям">
+  </div>
+
+  <p class="counter"><span id="counter"></span> <span class="muted">· нажмите на картинку, чтобы увеличить · листать можно стрелками ← →</span></p>
+
+  <section id="gallery" class="gallery" aria-live="polite"></section>
+  <p id="empty" class="empty" hidden>Ничего не нашлось. Попробуйте изменить запрос.</p>
+</main>
+
+<footer class="footer"><div class="wrap muted" id="foot-note"></div></footer>
+
+<div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Увеличенная иллюстрация">
+  <button class="lb-close" id="lb-close" aria-label="Закрыть">×</button>
+  <button class="lb-nav lb-prev" id="lb-prev" aria-label="Назад">‹</button>
+  <figure class="lb-fig">
+    <img id="lb-img" alt="">
+    <figcaption>
+      <div id="lb-cap" class="lb-cap"></div>
+      <div id="lb-meta" class="lb-meta"></div>
+      <div class="lb-actions">
+        <a id="lb-open" class="btn" target="_blank" rel="noopener">Открыть оригинал</a>
+        <span id="lb-pos" class="muted"></span>
+      </div>
+    </figcaption>
+  </figure>
+  <button class="lb-nav lb-next" id="lb-next" aria-label="Вперёд">›</button>
+</div>
+
+<script src="data/catalog.js"></script>
+<script src="assets/book.js"></script>
+</body>
+</html>

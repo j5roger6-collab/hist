@@ -1,0 +1,7 @@
+# Keep source textbooks out of the public repository.
+*.pdf
+source/
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
