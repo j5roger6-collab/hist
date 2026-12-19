@@ -30,6 +30,80 @@ def clean_caption(t):
     return t
 
 doc = pymupdf.open(PDF)
+
+# --- Оглавление ---
+# Учебник 6 класса (Прохоров и др., 2023) приходит без закладок: оглавление
+# набрано по «Содержанию» (напечатанная страница = pdf − 5).
+WORLD6_TOC = [
+    [1, "Как работать с учебным пособием", 10],
+    [1, "Введение в мир Средневековья", 11],
+    [1, "Раздел I. ЗАПАДНАЯ ЕВРОПА И ВИЗАНТИЯ", 15],
+    [2, "§ 1. Западная Европа в V—IX вв.: начало новой цивилизации", 15],
+    [2, "§ 2. Государство франков: от королевства — к империи", 21],
+    [2, "§ 3. Византийская империя: наследница величия Рима", 27],
+    [2, "§ 4. Феодальный строй в Западной Европе X—XIII вв.", 34],
+    [2, "§ 5. Средневековый город", 39],
+    [2, "§ 6. Повседневная жизнь человека", 46],
+    [2, "§ 7. Страны Западной и Южной Европы", 50],
+    [2, "§ 8. Англия и страны Скандинавии в X—XIII вв.: новые государства Европы", 56],
+    [2, "§ 9. Католическая церковь", 60],
+    [2, "§ 10. Западноевропейская культура Высокого средневековья", 66],
+    [2, "§ 11. Византия в X—XIII вв.: величие и упадок", 72],
+    [2, "§ 12. Позднефеодальное общество в Западной Европе", 77],
+    [2, "§ 13. Столетняя война (1337—1453)", 84],
+    [2, "§ 14. Страны Западной Европы и Византия в XIV—XV вв.", 90],
+    [2, "§ 15. Раннее Возрождение", 96],
+    [1, "Раздел II. СЛАВЯНЕ В СРЕДНЕВЕКОВЬЕ", 104],
+    [2, "§ 16. Славяне в Раннем средневековье", 104],
+    [2, "§ 17. Чехия и Польша в X—XV вв.", 110],
+    [2, "§ 18. Судьбы славян Балканского полуострова", 117],
+    [2, "§ 19. Образование Древнерусского государства и его первые правители", 122],
+    [2, "§ 20. Раздробленность Древней Руси", 128],
+    [2, "§ 21. Усиление Московского княжества", 135],
+    [2, "§ 22. Образование единого Российского государства", 140],
+    [2, "§ 23. Православная церковь и культура восточных славян", 147],
+    [1, "Обобщение и задания к I и II разделам. Европа в Средневековье", 153],
+    [1, "Раздел III. ЦИВИЛИЗАЦИИ АЗИИ, АФРИКИ И АМЕРИКИ", 158],
+    [2, "§ 24. Возникновение ислама и Арабский халифат", 158],
+    [2, "§ 25. Арабо-исламская культура", 164],
+    [2, "§ 26. Иран и Средняя Азия", 169],
+    [2, "§ 27. Китайская цивилизация", 177],
+    [2, "§ 28. Японская цивилизация", 184],
+    [2, "§ 29. Индийская цивилизация", 190],
+    [2, "§ 30. Цивилизации Тропической Африки и Америки", 195],
+    [1, "Обобщение и задания к III разделу. Азия, Африка, Америка в Средневековье", 202],
+    [1, "Заключение. Средневековье в истории человечества", 205],
+    [1, "Основные события истории Средних веков", 208],
+    [1, "Словарь исторических терминов и понятий", 211],
+    [1, "Памятки для самостоятельной работы", 219],
+]
+# Закладки книг 7–9 классов приводим к схеме «Раздел (L1) → § (L2)»:
+# сортируем по страницам, выбрасываем служебные записи и меняем уровни.
+_TOC_JUNK = {"Пустая страница", "Обложка", "форзац 1", "форзац 2",
+             "Форзац 1 - 2", "Форзац 3 - 4", "Всемирная история_Кошелев_7 кл.pdf"}
+def _norm_toc(toc):
+    out = []
+    for lvl, ti, pg in sorted(toc, key=lambda e: e[2]):
+        ti = ti.strip()
+        if ti in _TOC_JUNK or ti.startswith('карта "'):
+            continue
+        if ti.startswith("§"):
+            if out and out[-1][0] == 1 and not out[-1][1].startswith(
+                    ("Раздел", "РАЗДЕЛ", "Часть", "ЧАСТЬ", "Введение")):
+                out.append([1, "Введение", pg])  # § не должен висеть под служебным разделом
+            out.append([2, ti, pg])
+        elif ti.startswith(("Раздел", "РАЗДЕЛ")):
+            out.append([1, ti, pg])
+        elif ti.startswith("Обобщающие"):
+            out.append([2, ti, pg])
+        else:
+            out.append([1, ti, pg])
+    return out
+
+if BOOK_ID == "history-world-6":
+    doc.set_toc(WORLD6_TOC)
+elif BOOK_ID in ("history-world-7", "history-world-8", "history-world-9"):
+    doc.set_toc(_norm_toc(doc.get_toc()))
 toc = doc.get_toc()  # [level, title, page(1-based pdf)]
 toc_clean = [(lvl, clean_caption(ti), pg) for lvl,ti,pg in toc]
 
@@ -45,13 +119,18 @@ def context_for(pdf_page):
 
 def printed_page(page, pdf_page):
     # номер страницы учебника напечатан внизу (NewtonC ~12pt, y>580)
+    _pfonts = PAGE_NUM_FONTS_BY_BOOK.get(BOOK_ID)
     for b in page.get_text("dict")["blocks"]:
         if b["type"]!=0: continue
         for l in b["lines"]:
             for s in l["spans"]:
                 txt=s["text"].strip()
                 # номер страницы — крупная (11-14 pt) одинокая цифра внизу; мелкие цифры на картах не берём
-                if txt.isdigit() and s["bbox"][1]>page.rect.height-110 and 10.5<=s["size"]<=14.5:
+                if not (txt.isdigit() and s["bbox"][1]>page.rect.height-110): continue
+                if _pfonts:
+                    if any(s["font"]==f and abs(s["size"]-sz)<=0.75 for f,sz in _pfonts):
+                        return txt
+                elif 10.5<=s["size"]<=14.5:
                     return txt
     if pdf_page<=5: return "форзац"
     if pdf_page==1: return "обложка"
@@ -63,10 +142,79 @@ CAPTION_FONTS_BY_BOOK={
     "history-bel-8": [("Helios-Regular",9.0),("Helios-Italic",9.0)],
     "history-bel-7": [("Helios-Regular",10.0),("Helios-Regular",14.0)],
     "history-bel-6": [("PTSans",10.0),("PTSans-Bold",10.0)],
+    "history-world-6": [("SchoolBookNewC",9.7),("SchoolBookNewC-Italic",9.7)],
+    "history-world-7": [("Lazurski-Regular",10.5),("Lazurski-Italic",10.5),
+                        ("LazurskiC",10.5),("LazurskiC-Italic",10.5)],
+    "history-world-8": [("MyriadPro-Regular",9.0),("MyriadPro-It",9.0)],
+    "history-world-9": [("MyriadPro-Regular",9.0),("MyriadPro-It",9.0)],
 }
 CAPTION_FONTS=CAPTION_FONTS_BY_BOOK.get(BOOK_ID, [("Helios-Regular",9.0),("Helios-Italic",9.0)])
+# Номер страницы внизу: шрифт и кегль зависят от книги (в 6 классе — PragmaticaNewC 10 pt,
+# вне обычного окна 10.5–14.5). Если для книги задан список — используем только его.
+PAGE_NUM_FONTS_BY_BOOK={
+    "history-world-6": [("PragmaticaNewC",10.0)],
+}
+# Свои пороги отсева мелочи: (min_ширина, min_высота) в точках.
+MIN_RECT_BY_BOOK={
+    "history-world-6": (30, 20),
+    "history-world-7": (45, 36),
+    "history-world-8": (45, 36),
+}
+# Пороги только для склейки фрагментов схем (ниже порога отсева отдельных картинок,
+# чтобы мелкие куски схем попадали в кластер, а не остывали отдельными пунктами).
+CLUSTER_MIN_BY_BOOK={
+    "history-world-6": (30, 20),
+    "history-world-7": (25, 25),
+    "history-world-8": (25, 25),
+}
+# Книги, где широкие бесхитростные полосы без подписи — подложки рамок, а не иллюстрации.
+WIDE_STRIP_JUNK={"history-world-6","history-world-7","history-world-8"}
+# Книги с крупными векторными картами/схемами: рендера растра недостаточно —
+# ищем крупный векторный прямоугольник с подписью снизу и рендерим его clip'ом.
+VECTOR_FIG_PAGES={"history-world-6","history-world-7","history-world-8","history-world-9"}
 # страницы, где растровые картинки — лишь фрагменты большой карты (сама карта добавляется рендером)
-EXCLUDE_RASTER_PAGES={"history-bel-8": {3}, "history-bel-6": {2,3,4,5}, "history-bel-7": {2}}
+EXCLUDE_RASTER_PAGES={"history-bel-8": {3}, "history-bel-6": {2,3,4,5}, "history-bel-7": {2},
+                      "history-world-7": {2}, "history-world-9": {2, 3}}
+
+MAP_PAGES_BY_BOOK={
+    "history-world-7": {2: {"caption": "Карта «Великие географические открытия». Конец XV — первая половина XVII в.",
+                            "clip": "FULL"}},
+    "history-world-9": {2: {"caption": "Общий ход Второй мировой войны (01.09.1939 — 02.09.1945)", "clip": "FULL"},
+                        3: {"caption": "Международные отношения после Второй мировой войны (1945—1991)", "clip": "FULL"}},
+    "history-bel-9": {
+    13:"Установление советской власти на территории Беларуси",
+    20:"Беларусь в условиях германской оккупации и Брестского мира",
+    32:"Беларусь в марте 1919—1920 г.",
+    40:"Индустриализация в БССР в годы первых пятилеток",
+    78:"Крупнейшие концентрационные лагеря и места массового уничтожения советских граждан на оккупированной территории Беларуси",
+    90:"Белорусская наступательная операция «Багратион» (23 июня — 29 августа 1944 г.)",
+    122:"Загрязнение территории Беларуси после чернобыльской катастрофы",
+ },
+ "history-bel-6": {
+    76:"Поход против Полоцка в 1127 г.",
+    127:{"caption":"Литовские земли в первой трети XIII в.","clip":(105,50,438,372)},
+    138:"Противостояние Ордена и ВКЛ в XIV в.",
+    164:{"caption":"Распространение католичества и православия в ВКЛ (картосхема к § 22)","clip":(50,52,442,338)},
+ },
+ "history-bel-7": {
+    19:"Войны ВКЛ с Великим Княжеством Московским в первой половине XVI в.",
+    55:"Ливонская война. I этап",
+    122:"Казацко-крестьянская война 1648—1651 гг. на белорусских землях",
+    130:"Война России с Речью Посполитой 1654—1667 гг. I этап (1654—1656)",
+    144:"Северная война",
+ },
+ "history-bel-8": {
+    13:"Черта еврейской оседлости",
+    16:"Начало войны 1812 г. на территории Беларуси",
+    39:"Пути сообщения в первой половине XIX в.",
+    43:"Образовательные учреждения в первой половине XIX в.",
+    77:"Промышленность в 1913 г.",
+    82:"Развитие сети железных дорог в Беларуси",
+    94:"Революция 1905—1907 гг. в Беларуси",
+    113:"Границы расселения белорусов. Среднебелорусские наречия",
+    129:"Беларусь в годы Первой мировой войны",
+ },
+}
 # открывающие страницы разделов, собранные из кусочков (фон, буква, цветные плашки):
 # берём страницу целиком одним изображением
 FULLPAGE_BY_BOOK={
@@ -81,7 +229,7 @@ FULLPAGE_BY_BOOK={
     171:"Раздел IV. Белорусские земли во второй половине XVIII в. (открывающая страница раздела)",
  },
 }
-_TASK_STARTS=("Определите","Выскажите","Каким","Пользуясь","Сравните","Охарактеризуйте","Поработайте","Проведите","Используя","С помощью","Докажите","Назовите","Перечислите","Найдите","Прочитайте","Прослушайте","Составьте","Объясните","Рассмотрите","Проанализируйте","Вспомните","Учебная задача","Новые понятия")
+_TASK_STARTS=("Определите","Выскажите","Каким","Пользуясь","Сравните","Охарактеризуйте","Поработайте","Проведите","Используя","С помощью","Докажите","Назовите","Перечислите","Найдите","Прочитайте","Прослушайте","Составьте","Объясните","Рассмотрите","Проанализируйте","Вспомните","Представьте","Учебная задача","Новые понятия")
 
 def _eligible_blocks(page):
     """Блоки, похожие на подписи: Helios ~9pt, короткие, не вопросы-задания.
@@ -305,18 +453,136 @@ for _x, _occs in occ.items():
             if not any(abs(_r.x0-e.x0)<2 and abs(_r.y0-e.y0)<2 and abs(_r.x1-e.x1)<2 for e in page_rects.get(_pg,[])):
                 page_rects.setdefault(_pg, []).append(_r)
 
+# --- схемы, собранные из множества мелких растровых кусков (книги «Мировая история») ---
+# Склеиваем близкие фрагменты в один кластер (≥3 куска) и сохраняем как одну иллюстрацию,
+# иначе каждый прямоугольник схемы выдаётся отдельной «картинкой».
+MERGE_FRAGMENTS = {"history-world-6","history-world-7","history-world-8"}
+FRAG_GAP = 20.0
+consumed={}          # xref -> {(страница, прямоугольник): поглощено кластером}
+pending_clusters=[]  # (страница, bbox, подпись) — рендерим после определения _add_rendered
+if BOOK_ID in MERGE_FRAGMENTS:
+    _mw,_mh = CLUSTER_MIN_BY_BOOK.get(BOOK_ID, MIN_RECT_BY_BOOK.get(BOOK_ID, (35,35)))
+    _page_occ={}
+    _strips={}  # полосы-подложки (заголовки/рамки подписей) по страницам
+    for _x,_occs in occ.items():
+        for _pg,_r in _occs:
+            # кандидаты в склейку: только «нормальные» прямоугольники — мелкие иконки
+            # (буллеты, скрепки, стрелки) и полосы-подложки подписей не должны
+            # стыковать блоки в цепочку и наезжать на подписи
+            if _r.width>=_mw and _r.height>=_mh:
+                if _r.height<=45 and _r.width>=140:
+                    _strips.setdefault(_pg,[]).append(_r)
+                else:
+                    _page_occ.setdefault(_pg,[]).append((_r,_x))
+    for _pg,_lst in _page_occ.items():
+        if len(_lst)<3: continue
+        _rects=[r for r,_ in _lst]
+        _par=list(range(len(_rects)))
+        def _find(a):
+            while _par[a]!=a: _par[a]=_par[_par[a]]; a=_par[a]
+            return a
+        for i in range(len(_rects)):
+            for j in range(i+1,len(_rects)):
+                _dx=max(_rects[j].x0-_rects[i].x1,_rects[i].x0-_rects[j].x1,0)
+                _dy=max(_rects[j].y0-_rects[i].y1,_rects[i].y0-_rects[j].y1,0)
+                if max(_dx,_dy)<=FRAG_GAP:
+                    _ri,_rj=_find(i),_find(j)
+                    if _ri!=_rj: _par[_ri]=_rj
+        _groups={}
+        for i in range(len(_rects)): _groups.setdefault(_find(i),[]).append(i)
+        _page_area=doc[_pg-1].rect.width*doc[_pg-1].rect.height
+        for _g in _groups.values():
+            if len(_g)<3: continue
+            _bbox=pymupdf.Rect(_rects[_g[0]])
+            for i in _g[1:]: _bbox |= _rects[i]
+            _bbox=pymupdf.Rect(_bbox.x0-3,_bbox.y0-3,_bbox.x1+3,_bbox.y1+3)
+            # защита от «склейки всей страницы»: слишком большой кластер не берём
+            if _bbox.width*_bbox.height > 0.55*_page_area: continue
+            _cap=find_caption(doc[_pg-1], _bbox, [_bbox])
+            # расширяем область рендера до соседних полос-подложек (заголовок схемы,
+            # рамка подписи), но подпись ищем по исходному bbox — она должна остаться текстом
+            for _ in range(3):
+                _grow=False
+                for _s in _strips.get(_pg,[]):
+                    _dx=max(_s.x0-_bbox.x1,_bbox.x0-_s.x1,0)
+                    _dy=max(_s.y0-_bbox.y1,_bbox.y0-_s.y1,0)
+                    if max(_dx,_dy)<=20 and not _bbox.contains(_s):
+                        _bbox |= _s; _grow=True
+                if not _grow: break
+            pending_clusters.append((_pg, _bbox, _cap))
+            for i in _g:
+                consumed.setdefault(_lst[i][1],set()).add(
+                    (_pg, tuple(round(v,2) for v in _rects[i])))
+
+# --- крупные векторные карты/схемы (VECTOR_FIG_PAGES): растра на странице нет или он мелкий ---
+pending_vector=[]  # (страница, rect, подпись)
+if BOOK_ID in VECTOR_FIG_PAGES:
+    _cl_by_page={}
+    for _pg,_bbox,_cap in pending_clusters: _cl_by_page.setdefault(_pg,[]).append(_bbox)
+    _map_cfg=set(MAP_PAGES_BY_BOOK.get(BOOK_ID,{}))
+    _mwv,_mhv = MIN_RECT_BY_BOOK.get(BOOK_ID, (35,35))
+    # растровые прямоугольники страниц (не поглощённые кластерами) — для отсечения рамок картинок
+    _ras_by_page={}
+    for _x,_occs in occ.items():
+        if _x in consumed: continue
+        for _pg,_r in _occs:
+            if _r.width>=_mwv and _r.height>=_mhv:
+                _ras_by_page.setdefault(_pg,[]).append(_r)
+    for _pno in range(6, doc.page_count+1):
+        if _pno in _map_cfg: continue
+        _page=doc[_pno-1]
+        _pa=_page.rect.width*_page.rect.height
+        _best=None; _best_a=0.0
+        for _d in _page.get_drawings():
+            _r=_d["rect"] & _page.rect
+            _a=_r.width*_r.height
+            if _a<0.12*_pa or _a>0.85*_pa: continue
+            if _r.width<80 or _r.height<80: continue
+            if _a>_best_a: _best,_best_a=_r,_a
+        if _best is None: continue
+        if any(((_best & _b).width*(_best & _b).height) > 0.3*(_best.width*_best.height)
+               for _b in _cl_by_page.get(_pno,[])): continue
+        # рамка вокруг растровой картинки/фото — её обработает растровый проход или кластер
+        if any(((_best & _rr).width*(_best & _rr).height) > 0.4*_best_a
+               for _rr in _ras_by_page.get(_pno,[])): continue
+        _vcap=find_caption(_page, _best, [_best])
+        if not _vcap: continue
+        if _vcap.startswith(("Продолжение таблицы","Окончание таблицы")): continue
+        pending_vector.append((_pno, _best, _vcap))
+
 items=[]
 skipped_small=0
 for xref in order:
     occs=occ[xref]
+    if xref in consumed:
+        occs=[o for o in occs if (o[0], tuple(round(v,2) for v in o[1])) not in consumed[xref]]
+        if not occs: continue
     pdf_page, rect = occs[0]
     maxw=max(r.width for _,r in occs); maxh=max(r.height for _,r in occs)
     try:
         pix=pymupdf.Pixmap(doc, xref)
     except Exception:
         continue
-    if (maxw < 35 and maxh < 35) or (pix.w < 55 and pix.h < 55):
+    _minr = MIN_RECT_BY_BOOK.get(BOOK_ID)
+    if _minr:
+        if maxw<_minr[0] or maxh<_minr[1] or (pix.w < 55 and pix.h < 55):
+            skipped_small+=1; continue
+    elif (maxw < 35 and maxh < 35) or (pix.w < 55 and pix.h < 55):
         skipped_small+=1; continue
+    # Книга мира 6: пустые белые подложки рамок подписей — не иллюстрации
+    if BOOK_ID in WIDE_STRIP_JUNK:
+        try:
+            _bim = Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB").resize((64,64), Image.NEAREST)
+            _pxs=list(_bim.getdata())
+            _nw = sum(1 for _px in _pxs if min(_px)<220)
+            _lum=[0.299*_r+0.587*_g+0.114*_b for _r,_g,_b in _pxs]
+            _m=sum(_lum)/len(_lum)
+            _std=(sum((_x-_m)**2 for _x in _lum)/len(_lum))**0.5
+            # пустая/декоративная подложка: почти чисто-белая ИЛИ почти однородная (градиент)
+            if _nw < 0.015*64*64 or _std < 15:
+                skipped_small+=1; continue
+        except Exception:
+            pass
     # подпись ищем по всем страницам вхождения
     cap=""
     for pg, r in occs:
@@ -324,6 +590,15 @@ for xref in order:
         if cap: 
             pdf_page, rect = pg, r
             break
+    # Книга мира 6: широкие низкие белые полосы-подложки рамок подписей — не иллюстрации
+    if BOOK_ID in WIDE_STRIP_JUNK and rect.height<=45 and rect.width>=140:
+        skipped_small+=1; continue
+    # мелочь, целиком лежащая внутри векторной карты/схемы (легенда, точки) — не сохраняем
+    if pending_vector and any(
+            _vpg==pdf_page and
+            pymupdf.Rect(_vr.x0-12,_vr.y0-12,_vr.x1+12,_vr.y1+12).contains(rect)
+            for _vpg,_vr,_ in pending_vector):
+        skipped_small+=1; continue
     fn=f"img-{len(items)+1:03d}.jpg"
     try:
         if pix.n>3:  # CMYK и проч.: иначе JPEG получается «негативом»
@@ -351,47 +626,13 @@ for xref in order:
         "file": fn, "thumb": f"thumbs/{fn}",
         "caption": cap, "page_pdf": pdf_page, "page": printed_page(doc[pdf_page-1], pdf_page),
         "section": section, "paragraph": para,
-        "category": category(cap), "w": ow, "h": oh, "kind":"image"
+        "category": category(cap), "w": ow, "h": oh, "kind":"image",
+        "_r": [pdf_page, rect.x0, rect.y0, rect.x1, rect.y1]
     })
 
 print(f"raster images kept: {len(items)}, skipped small/icons: {skipped_small}")
 
 # --- векторные карты, форзацы и отдельные векторные иллюстрации: состав у каждой книги свой ---
-MAP_PAGES_BY_BOOK={
- "history-bel-9": {
-    13:"Установление советской власти на территории Беларуси",
-    20:"Беларусь в условиях германской оккупации и Брестского мира",
-    32:"Беларусь в марте 1919—1920 г.",
-    40:"Индустриализация в БССР в годы первых пятилеток",
-    78:"Крупнейшие концентрационные лагеря и места массового уничтожения советских граждан на оккупированной территории Беларуси",
-    90:"Белорусская наступательная операция «Багратион» (23 июня — 29 августа 1944 г.)",
-    122:"Загрязнение территории Беларуси после чернобыльской катастрофы",
- },
- "history-bel-6": {
-    76:"Поход против Полоцка в 1127 г.",
-    127:{"caption":"Литовские земли в первой трети XIII в.","clip":(105,50,438,372)},
-    138:"Противостояние Ордена и ВКЛ в XIV в.",
-    164:{"caption":"Распространение католичества и православия в ВКЛ (картосхема к § 22)","clip":(50,52,442,338)},
- },
- "history-bel-7": {
-    19:"Войны ВКЛ с Великим Княжеством Московским в первой половине XVI в.",
-    55:"Ливонская война. I этап",
-    122:"Казацко-крестьянская война 1648—1651 гг. на белорусских землях",
-    130:"Война России с Речью Посполитой 1654—1667 гг. I этап (1654—1656)",
-    144:"Северная война",
- },
- "history-bel-8": {
-    13:"Черта еврейской оседлости",
-    16:"Начало войны 1812 г. на территории Беларуси",
-    39:"Пути сообщения в первой половине XIX в.",
-    43:"Образовательные учреждения в первой половине XIX в.",
-    77:"Промышленность в 1913 г.",
-    82:"Развитие сети железных дорог в Беларуси",
-    94:"Революция 1905—1907 гг. в Беларуси",
-    113:"Границы расселения белорусов. Среднебелорусские наречия",
-    129:"Беларусь в годы Первой мировой войны",
- },
-}
 FORZ_BY_BOOK={
  "history-bel-9": {
     2:"Образование ССРБ и ССР Литвы и Беларуси (30 декабря 1918 г. — февраль 1919 г.). Форзац",
@@ -443,12 +684,22 @@ def _add_rendered(pdf_page, cap, cat, clip_spec=None, forz=False):
     im=Image.open(OUT/fn); ow,oh=im.size; im.thumbnail((520,520)); im.save(THUMB/fn,"JPEG",quality=80)
     if forz:
         items.append({"file":fn,"thumb":f"thumbs/{fn}","caption":cap,"page_pdf":pdf_page,
-            "page":"форзац","section":"Форзацы","paragraph":"","category":cat,"w":ow,"h":oh,"kind":"map"})
+            "page":"форзац","section":"Форзацы","paragraph":"","category":cat,"w":ow,"h":oh,"kind":"map",
+            "_r":[pdf_page, clip.x0, clip.y0, clip.x1, clip.y1]})
     else:
         section, para = context_for(pdf_page)
         items.append({"file":fn,"thumb":f"thumbs/{fn}","caption":cap,"page_pdf":pdf_page,
             "page":printed_page(page,pdf_page),"section":section,"paragraph":para,
-            "category":cat,"w":ow,"h":oh,"kind":"map" if cat=="Карты" else "vector"})
+            "category":cat,"w":ow,"h":oh,"kind":"map" if cat=="Карты" else "vector",
+            "_r":[pdf_page, clip.x0, clip.y0, clip.x1, clip.y1]})
+
+# --- отрисовка склеенных кластеров схем (MERGE_FRAGMENTS) ---
+for _pg, _bbox, _cap in pending_clusters:
+    _add_rendered(_pg, _cap, category(_cap), tuple(_bbox))
+
+# --- отрисовка векторных карт/схем (VECTOR_FIG_PAGES) ---
+for _pno, _vr, _vcap in pending_vector:
+    _add_rendered(_pno, _vcap, category(_vcap), tuple(_vr))
 
 for _pp, _v in MAP_PAGES_BY_BOOK.get(BOOK_ID, {}).items():
     if isinstance(_v, dict): _add_rendered(_pp, _v["caption"], "Карты", _v.get("clip"))
@@ -473,6 +724,44 @@ for it in items:
         else:
             _ctx=it["paragraph"] or it["section"]
             it["caption"]=f"Иллюстрация без подписи в учебнике (с. {it['page']})" + (f" — {_ctx}" if _ctx else "")
+
+# --- пустые белые «фреймы» (в PDF живопись часто отдельным слоем поверх рамки):
+# убираем пустую рамку, а её подпись передаём накладывающейся иллюстрации ---
+def _blankish(path):
+    # пустая белая середина (чёрная кромка рамки по краю не мешает)
+    try:
+        im=Image.open(path).convert("RGB").resize((64,64), Image.NEAREST)
+        inner=im.crop((16,16,48,48))
+        pxs=list(inner.getdata())
+        return sum(1 for r,g,b in pxs if min(r,g,b)>=245) >= 0.985*len(pxs)
+    except Exception:
+        return False
+for _b in [it for it in items if it.get("_r") and _blankish(OUT/it["file"])]:
+    items.remove(_b)
+    if _b.get("caption_auto"): continue
+    _br=_b["_r"]
+    for _n in items:
+        if _n["page_pdf"]!=_br[0] or not _n.get("_r"): continue
+        _nr=_n["_r"]
+        _ox=max(0, min(_br[3],_nr[3])-max(_br[1],_nr[1]))
+        _oy=max(0, min(_br[4],_nr[4])-max(_br[2],_nr[2]))
+        _inter=_ox*_oy
+        _ba=(_br[3]-_br[1])*(_br[4]-_br[2]); _na=(_nr[3]-_nr[1])*(_nr[4]-_nr[2])
+        if _inter >= 0.5*min(_ba,_na):
+            if _n.get("caption_auto") or not _n.get("caption"):
+                _n["caption"]=_b["caption"]; _n["caption_auto"]=False
+            break
+for _it in items: _it.pop("_r", None)
+
+# дубли: одна и та же подпись на одной странице (растр + отрисованный дубль) — оставляем первый
+_seen_cap=set(); _dedup=[]
+for _it in items:
+    if not _it.get("caption_auto"):
+        _key=(_it["page_pdf"], _it["caption"])
+        if _key in _seen_cap: continue
+        _seen_cap.add(_key)
+    _dedup.append(_it)
+items[:]=_dedup
 
 # сортировка по порядку в книге
 items.sort(key=lambda x: x["page_pdf"])
